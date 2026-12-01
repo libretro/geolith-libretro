@@ -103,10 +103,10 @@ uint16_t geo_serial_pop16(uint8_t *mem) {
 
 // Pop a 32-bit integer
 uint32_t geo_serial_pop32(uint8_t *mem) {
-    uint32_t ret = mem[pos++] << 24;
-    ret |= mem[pos++] << 16;
-    ret |= mem[pos++] << 8;
-    ret |= mem[pos++];
+    uint32_t ret = (uint32_t)(mem[pos++]) << 24;
+    ret |= (uint32_t)(mem[pos++]) << 16;
+    ret |= (uint32_t)(mem[pos++]) << 8;
+    ret |= (uint32_t)(mem[pos++]);
     return ret;
 }
 
