@@ -1514,6 +1514,11 @@ void geo_m68k_state_load(uint8_t *st) {
     m68ki_cpu.virq_state = geo_serial_pop32(st);
     m68ki_cpu.nmi_pending = geo_serial_pop32(st);
 
+    /* Cycles of a reset the CPU has not yet accounted for are not part of the
+       state: do not carry them over from whatever ran before the load
+    */
+    m68ki_cpu.reset_cycles = 0;
+
     geo_serial_popblk(ram, st, SIZE_64K);
     cartreg[0] = geo_serial_pop16(st);
     cartreg[1] = geo_serial_pop16(st);
