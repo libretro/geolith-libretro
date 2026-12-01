@@ -318,7 +318,7 @@ void geo_z80_set_cd_mode(void) {
 }
 
 // Restore the Z80's state from external data
-void geo_z80_state_load(uint8_t *st) {
+void geo_z80_state_load(uint8_t *st, unsigned ver) {
     z80ctx.pc = geo_serial_pop16(st);
     z80ctx.sp = geo_serial_pop16(st);
     z80ctx.ix = geo_serial_pop16(st);
@@ -350,6 +350,8 @@ void geo_z80_state_load(uint8_t *st) {
     z80ctx.halted = geo_serial_pop8(st);
     z80ctx.irq_pending = geo_serial_pop8(st);
     z80ctx.nmi_pending = geo_serial_pop8(st);
+    // Q was added in state version 0x03; older states start it from 0
+    z80ctx.q = ver >= 0x03 ? geo_serial_pop8(st) : 0;
     nmi_enabled = geo_serial_pop8(st);
     if (ngsys.cdmode)
         busreq = geo_serial_pop8(st);
@@ -390,6 +392,7 @@ void geo_z80_state_save(uint8_t *st) {
     geo_serial_push8(st, z80ctx.halted);
     geo_serial_push8(st, z80ctx.irq_pending);
     geo_serial_push8(st, z80ctx.nmi_pending);
+    geo_serial_push8(st, z80ctx.q);
     geo_serial_push8(st, nmi_enabled);
     if (ngsys.cdmode)
         geo_serial_push8(st, busreq);

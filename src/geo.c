@@ -71,7 +71,7 @@ static romdata_t romdata;
 
 static uint8_t *state = NULL;
 static size_t state_sz = 0;
-static uint32_t state_version = ('G' << 24) | ('E' << 16) | ('O' << 8) | 0x02;
+static uint32_t state_version = ('G' << 24) | ('E' << 16) | ('O' << 8) | 0x03;
 
 // Cycle counters
 static uint32_t mcycs = 0;
@@ -586,7 +586,7 @@ int geo_state_load_raw(const void *sstate) {
     geo_m68k_state_load(st);
     geo_rtc_state_load(st);
     geo_ymfm_state_load(st, stver);
-    geo_z80_state_load(st);
+    geo_z80_state_load(st, stver);
 
     if (ngsys.cdmode) {
         watchdog_enabled = geo_serial_pop8(st);
