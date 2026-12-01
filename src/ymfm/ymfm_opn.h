@@ -155,6 +155,8 @@ uint32_t opn_registers_compute_phase_step(uint32_t choffs, const opdata_cache *c
 
 void opn_state_load(uint8_t *st);
 void opn_state_save(uint8_t *st);
+void ym2610_resampler_state_load(uint8_t *st);
+void ym2610_resampler_state_save(uint8_t *st);
 
 // ======================> ym2610/ym2610b
 

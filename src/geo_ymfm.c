@@ -164,6 +164,8 @@ void geo_ymfm_state_load(uint8_t *st, unsigned ver) {
     opn_state_load(st);
     adpcm_state_load(st);
     ssg_state_load(st);
+    if (ver >= 0x03) // Added in state version 0x03
+        ym2610_resampler_state_load(st);
 }
 
 void geo_ymfm_state_save(uint8_t *st) {
@@ -173,4 +175,5 @@ void geo_ymfm_state_save(uint8_t *st) {
     opn_state_save(st);
     adpcm_state_save(st);
     ssg_state_save(st);
+    ym2610_resampler_state_save(st);
 }

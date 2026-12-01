@@ -1054,6 +1054,25 @@ static inline void ym2610_clock_fm_and_adpcm(void)
 
 
 //-------------------------------------------------
+//  states - Read/write SSG resampler state data
+//-------------------------------------------------
+
+void ym2610_resampler_state_load(uint8_t *st)
+{
+	m_ssg_resampler_sampindex = geo_serial_pop32(st);
+	for (int i = 0; i < 3; ++i)
+		m_ssg_resampler_last[i] = geo_serial_pop32(st);
+}
+
+void ym2610_resampler_state_save(uint8_t *st)
+{
+	geo_serial_push32(st, m_ssg_resampler_sampindex);
+	for (int i = 0; i < 3; ++i)
+		geo_serial_push32(st, m_ssg_resampler_last[i]);
+}
+
+
+//-------------------------------------------------
 //  generate - generate one sample of sound
 //-------------------------------------------------
 
