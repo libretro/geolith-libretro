@@ -48,6 +48,8 @@ struct z80 {
   uint8_t irq_data;
   uint8_t irq_pending;
   uint8_t nmi_pending;
+  uint8_t q;   // NMOS "Q": F of the last flag-modifying instruction, else 0
+  uint8_t qd;  // scratch: set when the current instruction modifies flags
   bool iff1 : 1, iff2 : 1;
   bool halted : 1;
   bool m1; // M1 line: true while read_byte is fetching an opcode

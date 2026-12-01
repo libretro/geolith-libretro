@@ -77,6 +77,7 @@ static inline bool flag_get(z80* const z, enum z80_flagbit bit) {
 static inline void flag_set(z80* const z, enum z80_flagbit bit, bool val) {
   z->f &= ~(1<<bit);
   z->f |= (!!val) << bit;
+  z->qd = 1; /* this instruction modified the flags (NMOS Q register) */
 }
 
 static inline uint8_t rb(z80* const z, uint16_t addr) {
@@ -225,7 +226,7 @@ static inline uint8_t addb(z80* const z, uint32_t a, uint32_t b, bool cy) {
    old code:
 
   const uint8_t result = a + b + cy;
-  z->f = (f_szpxy[result] & ~(1 << pf)) |
+  z->qd = 1; z->f = (f_szpxy[result] & ~(1 << pf)) |
     flag_val(hf, carry(4, a, b, cy)) |
     flag_val(pf, carry(7, a, b, cy) != carry(8, a, b, cy)) |
     flag_val(cf, carry(8, a, b, cy)) |
@@ -235,7 +236,7 @@ static inline uint8_t addb(z80* const z, uint32_t a, uint32_t b, bool cy) {
   int32_t result = a + b + cy;
   int32_t carry = result ^ a ^ b;
   result &= 0xff;
-  z->f = (f_szpxy[result] & ~(1 << pf));
+  z->qd = 1; z->f = (f_szpxy[result] & ~(1 << pf));
   /* the carry flag we need (4th bit) is already in the right position
      as hf is bit 4 too, so we don't need to shift it around */
   z->f |= carry & (1 << hf);
@@ -264,7 +265,7 @@ static inline uint8_t subb(z80* const z, uint32_t a, uint32_t b, bool cy) {
   int32_t result = a - b - cy;
   int32_t carry = result ^ a ^ b;
   result &= 0xff;
-  z->f = (1 << nf) | (f_szpxy[result] & ~(1 << pf));
+  z->qd = 1; z->f = (1 << nf) | (f_szpxy[result] & ~(1 << pf));
   z->f |= carry & (1 << hf);
   carry >>= 6;
   z->f |= ((carry+2) & 4);
@@ -356,7 +357,7 @@ static inline uint8_t dec(z80* const z, uint8_t a) {
 // result in register A
 static inline void land(z80* const z, uint8_t val) {
   const uint8_t result = z->a & val;
-  z->f = f_szpxy[result] |
+  z->qd = 1; z->f = f_szpxy[result] |
     flag_val(hf,  1) |
     flag_val(nf, 0) |
     flag_val(cf, 0);
@@ -367,7 +368,7 @@ static inline void land(z80* const z, uint8_t val) {
 // result in register A
 static inline void lxor(z80* const z, const uint8_t val) {
   const uint8_t result = z->a ^ val;
-  z->f = f_szpxy[result] |
+  z->qd = 1; z->f = f_szpxy[result] |
     flag_val(hf, 0) |
     flag_val(nf, 0) |
     flag_val(cf, 0);
@@ -378,7 +379,7 @@ static inline void lxor(z80* const z, const uint8_t val) {
 // result in register A
 static inline void lor(z80* const z, const uint8_t val) {
   const uint8_t result = z->a | val;
-  z->f = f_szpxy[result] |
+  z->qd = 1; z->f = f_szpxy[result] |
     flag_val(hf, 0) |
     flag_val(nf, 0) |
     flag_val(cf, 0);
@@ -402,7 +403,7 @@ static inline void cp(z80* const z, const uint32_t val) {
 */
   int32_t result = z->a - val;
   int32_t carry = result ^ z->a ^ val;
-  z->f = (1 << nf) | /* nf always set */
+  z->qd = 1; z->f = (1 << nf) | /* nf always set */
          (val & ((1 << xf) | (1 << yf))) | /* yf and xf is taken from val */
          (result & (1 << sf)) | /* sf and zf from result */
          ((!(result & 0xff)) << zf);
@@ -417,7 +418,7 @@ static inline void cp(z80* const z, const uint32_t val) {
 static inline uint8_t cb_rlc(z80* const z, uint8_t val) {
   const bool old = val >> 7;
   val = (val << 1) | old;
-  z->f = f_szpxy[val] |
+  z->qd = 1; z->f = f_szpxy[val] |
     flag_val(nf, 0) |
     flag_val(hf, 0) |
     flag_val(cf, old);
@@ -428,7 +429,7 @@ static inline uint8_t cb_rlc(z80* const z, uint8_t val) {
 static inline uint8_t cb_rrc(z80* const z, uint8_t val) {
   const bool old = val & 1;
   val = (val >> 1) | (old << 7);
-  z->f = f_szpxy[val] |
+  z->qd = 1; z->f = f_szpxy[val] |
     flag_val(nf, 0) |
     flag_val(hf, 0) |
     flag_val(cf, old);
@@ -440,7 +441,7 @@ static inline uint8_t cb_rl(z80* const z, uint8_t val) {
   const bool cfc = flag_get(z, cf);
   const bool cfn = val >> 7;
   val = (val << 1) | cfc;
-  z->f = f_szpxy[val] |
+  z->qd = 1; z->f = f_szpxy[val] |
     flag_val(cf, cfn) |
     flag_val(nf, 0) |
     flag_val(hf, 0);
@@ -452,7 +453,7 @@ static inline uint8_t cb_rr(z80* const z, uint8_t val) {
   const bool c = flag_get(z, cf);
   const bool cfn = val & 1;
   val = (val >> 1) | (c << 7);
-  z->f = f_szpxy[val] |
+  z->qd = 1; z->f = f_szpxy[val] |
     flag_val(cf, cfn) |
     flag_val(nf, 0) |
     flag_val(hf, 0);
@@ -463,7 +464,7 @@ static inline uint8_t cb_rr(z80* const z, uint8_t val) {
 static inline uint8_t cb_sla(z80* const z, uint8_t val) {
   const bool cfn = val >> 7;
   val <<= 1;
-  z->f = f_szpxy[val] |
+  z->qd = 1; z->f = f_szpxy[val] |
     flag_val(cf, cfn) |
     flag_val(nf, 0) |
     flag_val(hf, 0);
@@ -475,7 +476,7 @@ static inline uint8_t cb_sll(z80* const z, uint8_t val) {
   const bool cfn = val >> 7;
   val <<= 1;
   val |= 1;
-  z->f = f_szpxy[val] |
+  z->qd = 1; z->f = f_szpxy[val] |
     flag_val(cf, cfn) |
     flag_val(nf, 0) |
     flag_val(hf, 0);
@@ -486,7 +487,7 @@ static inline uint8_t cb_sll(z80* const z, uint8_t val) {
 static inline uint8_t cb_sra(z80* const z, uint8_t val) {
   const bool cfn = val & 1;
   val = (val >> 1) | (val & 0x80); // 0b10000000
-  z->f = f_szpxy[val] |
+  z->qd = 1; z->f = f_szpxy[val] |
     flag_val(cf, cfn) |
     flag_val(nf, 0) |
     flag_val(hf, 0);
@@ -497,7 +498,7 @@ static inline uint8_t cb_sra(z80* const z, uint8_t val) {
 static inline uint8_t cb_srl(z80* const z, uint8_t val) {
   const bool cfn = val & 1;
   val >>= 1;
-  z->f = f_szpxy[val] |
+  z->qd = 1; z->f = f_szpxy[val] |
     flag_val(cf, cfn) |
     flag_val(nf, 0) |
     flag_val(hf, 0);
@@ -507,7 +508,7 @@ static inline uint8_t cb_srl(z80* const z, uint8_t val) {
 // tests bit "n" from a byte
 static inline uint8_t cb_bit(z80* const z, uint8_t val, uint8_t n) {
   const uint8_t result = val & (1 << n);
-  z->f = f_szpxy[result] |
+  z->qd = 1; z->f = f_szpxy[result] |
     flag_val(cf, flag_get(z, cf)) | /* original code didn't set this one, so use old value */
     flag_val(hf, 1) |
     flag_val(nf, 0); /* yf/xf are overwritten after return */
@@ -564,63 +565,78 @@ static inline void cpd(z80* const z) {
 }
 
 static void in_r_c(z80* const z, uint8_t* r) {
+  /* Capture WZ from the original BC before *r is written — for IN b/d/h,(c) the
+   * target register is part of BC and would otherwise corrupt WZ. */
+  z->mem_ptr = z->bc + 1;   /* IN r,(C) sets WZ = BC + 1 */
   *r = z->port_in(z, z->bc);
-  // FIXME: according to z80 wiki this one should set x/y flags too,
-  // in which case we should be able to use f_szpxy.
-  flag_set(z, zf, *r == 0);
-  flag_set(z, sf, *r >> 7);
-  flag_set(z, pf, parity(*r));
-  flag_set(z, nf, 0);
-  flag_set(z, hf, 0);
+  /* SF/ZF/PF and undocumented XF/YF from the value; NF=HF=0, CF preserved. */
+  z->qd = 1;
+  z->f = f_szpxy[*r] | (z->f & (1 << cf));
 }
 
-static void ini(z80* const z) {
+/* INIR/INDR/OTIR/OTDR repeat iteration: NMOS Z80 adjusts HF and PF beyond the
+ * base INI/IND/OUTI/OUTD flags (Patrik Rak, "The undocumented Z80 documented"
+ * 4.3). tmp2 is the base sum (value + (C+1)/(C-1)/L); nf is bit 7 of the value. */
+static inline void io_block_repeat_fix(z80* const z, unsigned tmp2) {
+  const bool carry = tmp2 > 0xff;
+  const bool neg = flag_get(z, nf);
+  const uint8_t B = z->b;
+  bool half = carry && (neg ? ((B & 0x0f) == 0x00) : ((B & 0x0f) == 0x0f));
+  unsigned pv = (tmp2 & 7) ^ B;
+  pv ^= carry ? (neg ? ((B - 1) & 7) : ((B + 1) & 7)) : (B & 7);
+  flag_set(z, hf, half);
+  flag_set(z, pf, parity(pv));
+}
+
+static unsigned ini(z80* const z) {
   unsigned tmp = z->port_in(z, z->bc);
   unsigned tmp2 = tmp + ((z->c + 1) & 0xff);
   z->mem_ptr = z->bc + 1;
   wb(z, z->hl, tmp);
   ++z->hl;
   --z->b;
-  z->f = (f_szpxy[z->b] & ~(1 << pf)) |
+  z->qd = 1; z->f = (f_szpxy[z->b] & ~(1 << pf)) |
     flag_val(nf, GET_BIT(7, tmp)) |
     flag_val(pf, parity((tmp2 & 7) ^ z->b)) |
     flag_val(hf, tmp2 > 255) |
     flag_val(cf, tmp2 > 255);
+  return tmp2;
 }
 
-static void ind(z80* const z) {
+static unsigned ind(z80* const z) {
   unsigned tmp = z->port_in(z, z->bc);
   unsigned tmp2 = tmp + ((z->c - 1) & 0xff);
   z->mem_ptr = z->bc - 1;
   wb(z, z->hl, tmp);
   --z->hl;
   --z->b;
-  z->f = (f_szpxy[z->b] & ~(1 << pf)) |
+  z->qd = 1; z->f = (f_szpxy[z->b] & ~(1 << pf)) |
     flag_val(nf, GET_BIT(7, tmp)) |
     flag_val(pf, parity((tmp2 & 7) ^ z->b)) |
     flag_val(hf, tmp2 > 255) |
     flag_val(cf, tmp2 > 255);
+  return tmp2;
 }
 
-static void outi(z80* const z) {
-  unsigned tmp = rb(z, z->hl), tmp2;
-  z->port_out(z, z->bc, tmp);
-  ++z->hl;
+/* OUTI (dir=+1) / OUTD (dir=-1). The half-carry/parity operand uses L AFTER the
+ * HL update, and WZ = BC +/- 1 accordingly. */
+static unsigned out_block(z80* const z, int dir) {
+  uint8_t val = rb(z, z->hl);
+  z->port_out(z, z->bc, val);
   z->b -= 1;
-  z->f = f_szpxy[z->b];
-  flag_set(z, nf, GET_BIT(7, tmp));
-  tmp2 = tmp + z->l;
+  z->hl = (uint16_t)(z->hl + dir);
+  unsigned tmp2 = val + z->l;
+  z->qd = 1; z->f = f_szpxy[z->b];
+  flag_set(z, nf, GET_BIT(7, val));
   flag_set(z, pf, parity((tmp2 & 7) ^ z->b));
   flag_set(z, hf, tmp2 > 255);
   flag_set(z, cf, tmp2 > 255);
-  z->mem_ptr = z->bc + 1;
+  z->mem_ptr = (uint16_t)(z->bc + dir);
+  return tmp2;
 }
 
-static void outd(z80* const z) {
-  outi(z);
-  z->hl -= 2;
-  z->mem_ptr = z->bc - 2;
-}
+static unsigned outi(z80* const z) { return out_block(z, +1); }
+static unsigned outd(z80* const z) { return out_block(z, -1); }
 
 static void outc(z80* const z, uint8_t data) {
   z->port_out(z, z->bc, data);
@@ -760,6 +776,7 @@ Z80_EXPORT void z80_init(z80* const z) {
   z->iff2 = 0;
   z->halted = 0;
   z->m1 = 0;
+  z->q = 0;
   z->irq_pending = 0;
   z->nmi_pending = 0;
   z->irq_data = 0;
@@ -778,17 +795,22 @@ Z80_EXPORT void z80_reset(z80* const z) {
   z->iff2 = 0;
   z->halted = 0;
   z->m1 = 0;
+  z->q = 0;
   z->nmi_pending = 0;
 }
 
 static unsigned z80_step_s(z80* const z) {
   unsigned cyc = 0;
+  /* z->q keeps the PREVIOUS instruction's Q throughout this instruction (SCF/CCF
+   * read it); qd is set by any flag write during exec, then committed below. */
+  z->qd = 0;
   if (z->halted) {
     cyc += exec_opcode(z, 0x00);
   } else {
     const uint8_t opcode = nextop(z);
     cyc += exec_opcode(z, opcode);
   }
+  z->q = z->qd ? z->f : 0;
 
   cyc += process_interrupts(z);
   return cyc;
@@ -1565,22 +1587,26 @@ static unsigned exec_opcode(z80* const z, uint8_t opcode) {
     break; // cpl
 
   case 0x37:
-    cyc += 4;
+    cyc += 4; {
+    /* NMOS Z80 undocumented flags: YF/XF = A | (F ^ Q), Q = last flag-modifying
+     * instruction's F. Read F before the flag writes below mutate it. */
+    uint8_t undoc = (uint8_t)(z->a | (z->f ^ z->q));
     flag_set(z, cf, 1);
     flag_set(z, nf, 0);
     flag_set(z, hf, 0);
-    flag_set(z, xf, GET_BIT(3, z->a));
-    flag_set(z, yf, GET_BIT(5, z->a));
-    break; // scf
+    flag_set(z, xf, GET_BIT(3, undoc));
+    flag_set(z, yf, GET_BIT(5, undoc));
+    } break; // scf
 
   case 0x3F:
-    cyc += 4;
+    cyc += 4; {
+    uint8_t undoc = (uint8_t)(z->a | (z->f ^ z->q));
     flag_set(z, hf, flag_get(z, cf));
     flag_set(z, cf, !flag_get(z, cf));
     flag_set(z, nf, 0);
-    flag_set(z, xf, GET_BIT(3, z->a));
-    flag_set(z, yf, GET_BIT(5, z->a));
-    break; // ccf
+    flag_set(z, xf, GET_BIT(3, undoc));
+    flag_set(z, yf, GET_BIT(5, undoc));
+    } break; // ccf
 
   case 0x07:
     cyc += 4; {
@@ -1778,7 +1804,7 @@ static unsigned exec_opcode_ddfd(z80* const z, uint8_t opcode, uint16_t* const i
   case 0xE1: cyc += 14; *iz = popw(z); break; // pop iz
   case 0xE5: cyc += 15; pushw(z, *iz); break; // push iz
 
-  case 0xE9: cyc += 8; jump(z, *iz); break; // jp iz
+  case 0xE9: cyc += 8; z->pc = *iz; break; // jp iz (WZ unaffected)
 
   case 0x09: cyc += 15; addiz(z, iz, z->bc); break; // add iz,bc
   case 0x19: cyc += 15; addiz(z, iz, z->de); break; // add iz,de
@@ -1836,8 +1862,18 @@ static unsigned exec_opcode_ddfd(z80* const z, uint8_t opcode, uint16_t* const i
   case 0x2C: cyc += 8; *iz = (IZH << 8) | inc(z, IZL); break; // inc izl
   case 0x2D: cyc += 8; *iz = (IZH << 8) | dec(z, IZL); break; // dec izl
 
-  case 0x2A: cyc += 20; *iz = rw(z, nextw(z)); break; // ld iz,(**)
-  case 0x22: cyc += 20; ww(z, nextw(z), *iz); break; // ld (**),iz
+  case 0x2A: {
+    cyc += 20;
+    const uint16_t addr = nextw(z);
+    *iz = rw(z, addr);
+    z->mem_ptr = addr + 1;
+  } break; // ld iz,(**)
+  case 0x22: {
+    cyc += 20;
+    const uint16_t addr = nextw(z);
+    ww(z, addr, *iz);
+    z->mem_ptr = addr + 1;
+  } break; // ld (**),iz
   case 0x21: cyc += 14; *iz = nextw(z); break; // ld iz,**
 
   case 0x36: {
@@ -1909,7 +1945,10 @@ static unsigned exec_opcode_ddfd(z80* const z, uint8_t opcode, uint16_t* const i
   } break;
 
   default: {
-    // any other FD/DD opcode behaves as a non-prefixed opcode:
+    // any other FD/DD opcode behaves as a non-prefixed opcode. The prefix
+    // itself is a flag-preserving instruction, so Q is 0 by the time the
+    // following opcode executes (matters for SCF/CCF).
+    z->q = 0;
     cyc += 4 + exec_opcode(z, opcode);
     // R should not be incremented twice:
     z->r = (z->r & 0x80) | ((z->r - 1) & 0x7f);
@@ -2063,6 +2102,8 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
     flag_set(z, hf, 0);
     flag_set(z, nf, 0);
     flag_set(z, pf, z->iff2);
+    flag_set(z, xf, GET_BIT(3, z->a));
+    flag_set(z, yf, GET_BIT(5, z->a));
     break; // ld a,i
 
   case 0x5F: cyc += 9;
@@ -2072,6 +2113,8 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
     flag_set(z, hf, 0);
     flag_set(z, nf, 0);
     flag_set(z, pf, z->iff2);
+    flag_set(z, xf, GET_BIT(3, z->a));
+    flag_set(z, yf, GET_BIT(5, z->a));
     break; // ld a,r
 
   case 0x45:
@@ -2085,7 +2128,7 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
     z->iff1 = z->iff2;
     ret(z);
     break; // retn
-  case 0x4D: cyc += 14; ret(z); break; // reti
+  case 0x4D: cyc += 14; z->iff1 = z->iff2; ret(z); break; // reti (restores IFF1 from IFF2)
 
   case 0xA0: cyc += 16; ldi(z); break; // ldi
   case 0xB0: {
@@ -2096,6 +2139,8 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
       z->pc -= 2;
       cyc += 5;
       z->mem_ptr = z->pc + 1;
+      flag_set(z, xf, GET_BIT(3, z->pc >> 8));
+      flag_set(z, yf, GET_BIT(5, z->pc >> 8));
     }
   } break; // ldir
 
@@ -2108,6 +2153,8 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
       z->pc -= 2;
       cyc += 5;
       z->mem_ptr = z->pc + 1;
+      flag_set(z, xf, GET_BIT(3, z->pc >> 8));
+      flag_set(z, yf, GET_BIT(5, z->pc >> 8));
     }
   } break; // lddr
 
@@ -2120,9 +2167,10 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
       z->pc -= 2;
       cyc += 5;
       z->mem_ptr = z->pc + 1;
-    } else {
-      z->mem_ptr += 1;
+      flag_set(z, xf, GET_BIT(3, z->pc >> 8));
+      flag_set(z, yf, GET_BIT(5, z->pc >> 8));
     }
+    /* terminal iteration: cpi() already set WZ = WZ + 1 */
   } break; // cpir
   case 0xB9: {
     cyc += 16;
@@ -2130,6 +2178,9 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
     if (z->bc != 0 && !flag_get(z, zf)) {
       z->pc -= 2;
       cyc += 5;
+      z->mem_ptr = z->pc + 1;
+      flag_set(z, xf, GET_BIT(3, z->pc >> 8));
+      flag_set(z, yf, GET_BIT(5, z->pc >> 8));
     } else {
       z->mem_ptr += 1;
     }
@@ -2153,25 +2204,31 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
     break; // in a, (c)
 
   case 0xA2: cyc += 16; ini(z); break; // ini
-  case 0xB2:
+  case 0xB2: {
     cyc += 16;
-    ini(z);
+    const unsigned tmp2 = ini(z);
     if (z->b > 0) {
+      io_block_repeat_fix(z, tmp2);
       z->pc -= 2;
       cyc += 5;
       z->mem_ptr = z->pc + 1;
+      flag_set(z, xf, GET_BIT(3, z->pc >> 8));
+      flag_set(z, yf, GET_BIT(5, z->pc >> 8));
     }
-    break; // inir
+  } break; // inir
   case 0xAA: cyc += 16; ind(z); break; // ind
-  case 0xBA:
+  case 0xBA: {
     cyc += 16;
-    ind(z);
+    const unsigned tmp2 = ind(z);
     if (z->b > 0) {
+      io_block_repeat_fix(z, tmp2);
       z->pc -= 2;
       cyc += 5;
       z->mem_ptr = z->pc + 1;
+      flag_set(z, xf, GET_BIT(3, z->pc >> 8));
+      flag_set(z, yf, GET_BIT(5, z->pc >> 8));
     }
-    break; // indr
+  } break; // indr
 
   case 0x79: cyc += 12; outc(z, z->a); break; // out (c), a
   case 0x41: cyc += 12; outc(z, z->b); break; // out (c), b
@@ -2185,21 +2242,27 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
   case 0xA3: cyc += 16; outi(z); break; // outi
   case 0xB3: {
     cyc += 16;
-    outi(z);
+    const unsigned tmp2 = outi(z);
     if (z->b > 0) {
+      io_block_repeat_fix(z, tmp2);
       z->pc -= 2;
       cyc += 5;
       z->mem_ptr = z->pc + 1;
+      flag_set(z, xf, GET_BIT(3, z->pc >> 8));
+      flag_set(z, yf, GET_BIT(5, z->pc >> 8));
     }
   } break; // otir
   case 0xAB: cyc += 16; outd(z); break; // outd
   case 0xBB: {
     cyc += 16;
-    outd(z);
+    const unsigned tmp2 = outd(z);
     if (z->b > 0) {
+      io_block_repeat_fix(z, tmp2);
       z->pc -= 2;
       cyc += 5;
       z->mem_ptr = z->pc + 1;
+      flag_set(z, xf, GET_BIT(3, z->pc >> 8));
+      flag_set(z, yf, GET_BIT(5, z->pc >> 8));
     }
   } break; // otdr
 
@@ -2279,7 +2342,9 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
   case 0x7C: cyc += 8; z->a = subb(z, 0, z->a, 0); break; // neg
 
   case 0x46:
-  case 0x66: cyc += 8; z->interrupt_mode = 0; break; // im 0
+  case 0x4E:
+  case 0x66:
+  case 0x6E: cyc += 8; z->interrupt_mode = 0; break; // im 0 (4E/6E: undocumented)
   case 0x56:
   case 0x76: cyc += 8; z->interrupt_mode = 1; break; // im 1
   case 0x5E:
@@ -2291,7 +2356,7 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
     uint8_t val = rb(z, z->hl);
     z->a = (a & 0xF0) | (val & 0xF);
     wb(z, z->hl, (val >> 4) | (a << 4));
-    z->f = f_szpxy[z->a] |
+    z->qd = 1; z->f = f_szpxy[z->a] |
       flag_val(cf, flag_get(z, cf)) | /* cf unmodified */
       flag_val(nf, 0) |
       flag_val(hf, 0);
@@ -2305,15 +2370,14 @@ static unsigned exec_opcode_ed(z80* const z, uint8_t opcode) {
     z->a = (a & 0xF0) | (val >> 4);
     wb(z, z->hl, (val << 4) | (a & 0xF));
 
-    z->f = f_szpxy[z->a] |
+    z->qd = 1; z->f = f_szpxy[z->a] |
       flag_val(cf, flag_get(z, cf)) | /* cf unmodified */
       flag_val(nf, 0) |
       flag_val(hf, 0);
     z->mem_ptr = z->hl + 1;
   } break; // rld
 
-  default: break;
-  //fprintf(stderr, "unknown ED opcode: %02X\n", opcode); break;
+  default: cyc += 8; break; // undefined ED opcodes behave as two NOPs
   }
   return cyc;
 }
